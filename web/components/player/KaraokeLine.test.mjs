@@ -79,3 +79,20 @@ test('lava fill glows the characters at its edge instead of placing a light spot
   const html = renderToStaticMarkup(createElement(KaraokeLine, { fragments, now: 500, active: true, highlightStyle: 'lava' }));
   assert.ok(!html.includes('data-lyric-singing'));
 });
+
+test('a right-to-left fill stays on its own row of a wrapped line', () => {
+  const { fillPaths, lineRows } = compiledModule.exports;
+  // Two rows 133 px apart; each box is 122 px tall (Noto Sans Arabic at 80 px).
+  const first = { x: 700, y: 5, width: 200, height: 122 };
+  const second = { x: 700, y: 138, width: 200, height: 122 };
+  const rows = lineRows([first, second]);
+  const ys = path => [...path.matchAll(/,(-?[\d.]+)/g)].map(match => Number(match[1]));
+  const top = ys(fillPaths([first], 200, true, 0, 0, rows)[0]);
+  assert.ok(Math.max(...top) <= 132.5, `first row reaches ${Math.max(...top)}`);
+  assert.ok(Math.min(...top) < 5, 'still reaches above a first row');
+  const bottom = ys(fillPaths([second], 200, true, 0, 0, rows)[0]);
+  assert.ok(Math.min(...bottom) >= 132.5, `second row reaches ${Math.min(...bottom)}`);
+  // A single row keeps its full reach.
+  const alone = ys(fillPaths([first], 200, true, 0, 0, lineRows([first]))[0]);
+  assert.ok(Math.max(...alone) > 160);
+});

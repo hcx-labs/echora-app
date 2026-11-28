@@ -57,6 +57,7 @@ function paintAt(
   if (!geometry || geometry.source !== fragments) return { path: "", glows: [], edge: null };
   const glows: Box[] = [];
   let edge: Edge | null = null;
+  const rows = lineRows(geometry.fragments.flat());
   const path = geometry.fragments
     .flatMap((boxes, index) => {
       const fragment = fragments[index];
@@ -91,7 +92,7 @@ function paintAt(
           }
         }
       }
-      return fillPaths(boxes, (total * progress) / 100, fragmentRtl, now, index);
+      return fillPaths(boxes, (total * progress) / 100, fragmentRtl, now, index, rows);
     })
     .concat(
       // Furigana fill mora by mora, on the same clock as the text beneath.
@@ -132,16 +133,52 @@ function glowBand(edge: Edge): Record<string, string> {
   };
 }
 
+type Row = { top: number; bottom: number };
+
+/** The rows a wrapped line's text sits on, top to bottom. */
+export function lineRows(boxes: Box[]): Row[] {
+  const rows: Row[] = [];
+  for (const box of [...boxes].sort((a, b) => a.y - b.y)) {
+    const row = rows.find((item) => box.y < item.bottom && box.y + box.height > item.top);
+    if (row) {
+      row.top = Math.min(row.top, box.y);
+      row.bottom = Math.max(row.bottom, box.y + box.height);
+    } else rows.push({ top: box.y, bottom: box.y + box.height });
+  }
+  return rows;
+}
+
+/** How far a box's fill may reach above and below it: halfway to the rows around it, so the fill of
+ *  one row of a wrapped line never colours the row above or below. */
+function rowBounds(box: Box, rows: Row[]): { above: number; below: number } {
+  let above = -Infinity;
+  let below = Infinity;
+  for (const row of rows) {
+    if (row.bottom <= box.y) above = Math.max(above, (row.bottom + box.y) / 2);
+    if (row.top >= box.y + box.height) below = Math.min(below, (row.top + box.y + box.height) / 2);
+  }
+  return { above, below };
+}
+
 /** Clip-path pieces covering the first `amount` pixels of `boxes`, with a gently moving edge. */
-function fillPaths(boxes: Box[], amount: number, rtl: boolean, now: number, index: number) {
+export function fillPaths(
+  boxes: Box[],
+  amount: number,
+  rtl: boolean,
+  now: number,
+  index: number,
+  rows: Row[] = [],
+) {
   let remaining = amount;
   return boxes.map((box) => {
     const fill = Math.max(0, Math.min(box.width, remaining));
     remaining -= box.width;
     if (fill <= 0) return "";
-    // Right-to-left scripts (Nastaliq especially) draw well above and below their line box.
-    const top = box.y - (rtl ? box.height * 0.45 : 2),
-      bottom = box.y + box.height + (rtl ? box.height * 0.35 : 2);
+    // Right-to-left scripts (Nastaliq especially) draw well above and below their line box, but
+    // never into the next or previous row of the same line.
+    const { above, below } = rowBounds(box, rows);
+    const top = Math.max(above, box.y - (rtl ? box.height * 0.45 : 2)),
+      bottom = Math.min(below, box.y + box.height + (rtl ? box.height * 0.35 : 2));
     const side = rtl ? box.x + box.width : box.x;
     const edge = side + (rtl ? -fill : fill);
     const amplitude = Math.min(5, fill * 0.15, (box.width - fill) * 0.15);
