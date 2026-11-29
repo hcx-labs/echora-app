@@ -22,7 +22,6 @@ from typing import Any
 from core.artwork import store
 from core.db.connection import connect
 from core.errors import InputUnavailableError
-from core.library.connections import credential_cipher
 from core.media.config import MotionArtworkConfig
 from worker.artwork.comfyui import ComfyUI, ComfyUIError, ComfyUIUnavailable, launch, output_items
 from worker.artwork.config import ComfyUIConfig
@@ -692,6 +691,8 @@ def _write_external_prompts(
     failed: Callable,
 ) -> None:
     """Ask the configured External AI model for each cover's prompt; no ComfyUI is needed."""
+    # Not at module level: Modal imports this module to render, without a database to read.
+    from core.library.connections import credential_cipher
     from core.lyrics.translations import load_settings as load_external_ai
     from worker.artwork.writer import WriterError, write_prompt
 

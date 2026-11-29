@@ -1051,3 +1051,16 @@ def test_a_prompt_prepared_for_other_settings_is_written_again(database, batch, 
         db.execute("UPDATE motion_artwork_settings SET resolution=512")
     assert batch["run"](prompts=prompts)["rendered"] == 4
     assert len(written) == 4
+
+
+def test_modal_imports_the_render_path_without_a_database():
+    # Modal's Artwork.render imports these; its containers have no DATABASE_URL.
+    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "ECHORA_DATABASE_URL")}
+    code = (
+        "import worker.artwork.pipeline, worker.models.download, worker.remote.compute\n"
+        "from worker.artwork.pipeline import render_loops\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
