@@ -29,6 +29,7 @@ per-song endpoints answer 404 for songs outside the user's library (except `simi
 | `GET /artists` | `artists.py` (every credited artist: "A • B" is A and B) |
 | `GET /radio` | `radio.py` (from `track_id` or `artist`; ranked by `backend/library/radio.py` on the plugin corpus) |
 | `GET /mixes` | `radio.py` (today's mixes from listening; the day seeds every random choice) |
+| `GET /artists/info` | `artist_info.py` (photo, biography, similar artists and chart songs from Navidrome's metadata agents, via `backend/library/artist_info.py`; kept 6 h in memory) |
 | `GET /artists/profile` | `artist_profile.py` (stores the profile in `artist_profiles`) |
 | `GET /artists/similar` | `artists_similar.py` |
 | `GET /map` | `map.py` (computed by `backend/library/community_map.py`, stored as a community snapshot) |

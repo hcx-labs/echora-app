@@ -121,6 +121,7 @@ export function CollectionHero({
   round = false,
   meta,
   description,
+  aside,
 }: {
   kind: string;
   title: string;
@@ -129,6 +130,8 @@ export function CollectionHero({
   round?: boolean;
   meta?: ReactNode[];
   description?: ReactNode;
+  /** Shown opposite the title on wide screens and under it on narrow ones (a biography). */
+  aside?: ReactNode;
 }) {
   return (
     <header className={cn(styles.hero, round && styles.round)}>
@@ -154,6 +157,7 @@ export function CollectionHero({
           </div>
         )}
       </div>
+      {aside && <div className={styles.heroAside}>{aside}</div>}
     </header>
   );
 }

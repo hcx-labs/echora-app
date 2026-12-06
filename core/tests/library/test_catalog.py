@@ -172,3 +172,20 @@ def test_artists_are_every_credited_artist(database):
             db, user, limit=10, offset=0, track_ids=[songs["loose"], songs["hidden"]]
         )
         assert [row["title"] for row in rows] == ["Loose"]
+
+
+def test_navidrome_song_ids_map_to_the_users_songs_only(database):
+    with database() as db:
+        setup(db)
+        user, songs = library(db)
+        external = {
+            name: db.execute(
+                "SELECT external_id FROM track_sources WHERE track_id=%s", (track,)
+            ).fetchone()["external_id"]
+            for name, track in songs.items()
+        }
+        found = catalog.songs_by_source(
+            db, user, [external["first"], external["hidden"], "song-missing"]
+        )
+        assert found == {external["first"]: str(songs["first"])}
+        assert catalog.songs_by_source(db, user, []) == {}

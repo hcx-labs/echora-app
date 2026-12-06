@@ -2,6 +2,7 @@
 
 from backend.api.endpoint import Category
 from backend.api.v1.library.albums import AlbumEndpoint, Albums
+from backend.api.v1.library.artist_info import ArtistInfoEndpoint
 from backend.api.v1.library.artist_profile import ArtistProfile
 from backend.api.v1.library.artists import Artists
 from backend.api.v1.library.artists_similar import ArtistsSimilar
@@ -59,6 +60,7 @@ CATEGORY = Category(
         ArtistProfile,
         ArtistsSimilar,
         Artists,
+        ArtistInfoEndpoint,
         Albums,
         AlbumEndpoint,
         Radio,

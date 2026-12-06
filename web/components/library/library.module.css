@@ -352,6 +352,44 @@
   font-size: 13px;
   line-height: 1.5;
 }
+/* A biography opposite the title; under it when the hero is narrow. */
+.heroAside {
+  flex: 0 0 clamp(260px, 26vw, 380px);
+  margin-left: auto;
+  padding-bottom: 4px;
+  text-align: left;
+}
+.heroBio {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+.heroBioMore {
+  margin-top: 6px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.heroBioMore:hover {
+  text-decoration: underline;
+}
+@media (max-width: 1180px) {
+  .hero:has(.heroAside) {
+    flex-wrap: wrap;
+  }
+  .heroAside {
+    flex-basis: 100%;
+    max-width: 68ch;
+    margin-left: 0;
+  }
+  .heroBio {
+    -webkit-line-clamp: 3;
+  }
+}
 .actions {
   display: flex;
   flex-wrap: wrap;

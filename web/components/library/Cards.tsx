@@ -7,6 +7,7 @@ import TransitionLink from "../shell/TransitionLink";
 import {
   albumHref,
   artistHref,
+  artistImage,
   cover,
   mixHref,
   playAlbum,
@@ -57,7 +58,8 @@ export function ArtistCard({ artist, connection }: { artist: Artist; connection:
       href={artistHref(artist.name)}
       title={artist.name}
       subtitle="Artist"
-      src={cover(connection, artist.cover_art, 400)}
+      src={cover(connection, artistImage(artist), 400)}
+      fallbackSrc={cover(connection, artist.cover_art, 400)}
       onPlay={() => void playArtist(player, connection, artist.name)}
       playLabel={`Play ${artist.name}`}
     />

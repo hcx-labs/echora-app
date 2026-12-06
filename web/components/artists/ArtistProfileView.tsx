@@ -11,12 +11,14 @@ import {
   useCollectionPlayback,
 } from "../library/Collection";
 import {
+  artistImage,
   cover,
   fetchJson,
   startRadio,
   useConnection,
   type Album,
   type Artist,
+  type ArtistInfo,
   type LibraryTrack,
 } from "../library/catalog";
 import Shelf from "../library/Shelf";
@@ -24,6 +26,7 @@ import styles from "../library/library.module.css";
 import { usePlayer } from "../player/PlayerProvider";
 import Artwork from "../ui/Artwork";
 import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { Notice } from "../ui/notice";
 import { LoadingState } from "../ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
@@ -45,6 +48,20 @@ export default function ArtistProfileView({ artist }: { artist: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
+  // Photo, biography, chart and similar artists from Navidrome; the page works without them.
+  const [info, setInfo] = useState<ArtistInfo | null>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    queueMicrotask(() => !abort.signal.aborted && setInfo(null));
+    fetchJson<ArtistInfo>(
+      `/api/v1/library/artists/info?${new URLSearchParams({ artist })}`,
+      abort.signal,
+    )
+      .then((next) => !abort.signal.aborted && setInfo(next))
+      .catch(() => {});
+    return () => abort.abort();
+  }, [artist]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -90,8 +107,14 @@ export default function ArtistProfileView({ artist }: { artist: string }) {
   // Their own releases first; albums they only feature on go under "Appears on".
   const own = albums.filter((album) => album.artist === artist);
   const appearsOn = albums.filter((album) => album.artist !== artist);
-  const art = cover(connection, summary?.cover_art, 640);
-  const popular = expanded ? songs.slice(0, POPULAR * 2) : songs.slice(0, POPULAR);
+  const art = cover(connection, info?.image ?? (summary ? artistImage(summary) : null), 640);
+  // Popular: the charts' order for songs the user has, then the user's own most played.
+  const ranked = useMemo(() => {
+    const charted = info?.popular ?? [];
+    const seen = new Set(charted.map((song) => song.id));
+    return [...charted, ...songs.filter((song) => !seen.has(song.id))];
+  }, [info, songs]);
+  const popular = expanded ? ranked.slice(0, POPULAR * 2) : ranked.slice(0, POPULAR);
 
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-workspace">
@@ -100,7 +123,19 @@ export default function ArtistProfileView({ artist }: { artist: string }) {
         kind="Artist"
         title={artist}
         backdrop={art}
-        art={<Artwork src={art} sizes="240px" className="rounded-full" />}
+        aside={
+          info?.biography ? (
+            <HeroBio artist={artist} biography={info.biography} sourceUrl={info.source_url} />
+          ) : undefined
+        }
+        art={
+          <Artwork
+            src={art}
+            fallbackSrc={cover(connection, summary?.cover_art, 640)}
+            sizes="240px"
+            className="rounded-full"
+          />
+        }
         meta={
           summary
             ? [
@@ -156,7 +191,11 @@ export default function ArtistProfileView({ artist }: { artist: string }) {
                 ))}
               </Shelf>
             )}
-            <SoundAround artist={artist} connection={connection} />
+            <SoundAround
+              artist={artist}
+              connection={connection}
+              fans={info ? info.similar : null}
+            />
             {songs.length > POPULAR * 2 && (
               <section aria-labelledby="all-songs">
                 <h2 id="all-songs" className={styles.sectionTitle}>
@@ -172,8 +211,64 @@ export default function ArtistProfileView({ artist }: { artist: string }) {
   );
 }
 
-/** "Fans also like" and the facets of the artist's sound, from the analysis. */
-function SoundAround({ artist, connection }: { artist: string; connection: string }) {
+/** The start of the artist's biography, and all of it in a dialog. */
+function HeroBio({
+  artist,
+  biography,
+  sourceUrl,
+}: {
+  artist: string;
+  biography: string;
+  sourceUrl?: string | null;
+}) {
+  const paragraphs = biography.split("\n");
+  return (
+    <>
+      <p className={styles.heroBio}>{paragraphs.join(" ")}</p>
+      <Dialog>
+        <DialogTrigger asChild>
+          <button type="button" className={styles.heroBioMore}>
+            Read more
+          </button>
+        </DialogTrigger>
+        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>About {artist}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3 text-sm leading-relaxed text-muted-foreground">
+            {paragraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </div>
+          {sourceUrl && (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-subtle-foreground hover:text-foreground hover:underline"
+            >
+              Biography from Last.fm
+            </a>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * "Fans also like" and the facets of the artist's sound. Fans come from Navidrome's similar
+ * artists (``fans``) when it has some, else from the sound analysis.
+ */
+function SoundAround({
+  artist,
+  connection,
+  fans,
+}: {
+  artist: string;
+  connection: string;
+  fans: Artist[] | null;
+}) {
   const [model, setModel] = useState("muq_mulan");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [similar, setSimilar] = useState<Similar[]>([]);
@@ -208,20 +303,26 @@ function SoundAround({ artist, connection }: { artist: string; connection: strin
     return () => abort.abort();
   }, [artist, model]);
 
-  const ordered = useMemo(() => {
+  const bySound = useMemo(() => {
     const byName = new Map(artists.map((item) => [item.name, item]));
     return similar
       .map((item) => byName.get(item.artist))
       .filter((item): item is Artist => Boolean(item));
   }, [artists, similar]);
+  const fromNavidrome = Boolean(fans?.length);
+  const ordered = fromNavidrome ? fans! : bySound;
 
-  if (state === "unavailable") return null;
+  if (state === "unavailable" && !fromNavidrome) return null;
   return (
     <>
       <Shelf
         title="Fans also like"
-        description="Artists in your library whose sound overlaps this one."
-        loading={state === "loading"}
+        description={
+          fromNavidrome
+            ? "Similar artists you have songs by, from Navidrome."
+            : "Artists in your library whose sound overlaps this one."
+        }
+        loading={!fromNavidrome && state === "loading"}
         round
       >
         {ordered.map((item) => (

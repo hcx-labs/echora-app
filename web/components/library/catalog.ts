@@ -54,6 +54,22 @@ export type Artist = {
   played_at?: string | null;
 };
 
+/** What Navidrome's metadata agents say of an artist, linked to the user's library. */
+export type ArtistInfo = {
+  name: string;
+  artist_id?: string | null;
+  image?: string | null;
+  biography?: string | null;
+  source_url?: string | null;
+  similar: Artist[];
+  popular: LibraryTrack[];
+};
+
+/** The artist's photo from Navidrome, or the cover of their most played album without an id. */
+export function artistImage(artist: Pick<Artist, "artist_id" | "cover_art">) {
+  return artist.artist_id ? `ar-${artist.artist_id}` : artist.cover_art;
+}
+
 export type Mix = {
   id: string;
   kind: "artist" | "discovery" | "forgotten" | "fresh";

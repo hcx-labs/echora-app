@@ -11,6 +11,7 @@ import { Notice } from "../ui/notice";
 import { LoadingState } from "../ui/spinner";
 import { MixCard } from "./Cards";
 import {
+  artistImage,
   cover,
   fetchJson,
   startRadio,
@@ -138,7 +139,8 @@ function RadioStarter({ connection }: { connection: string }) {
       key: `artist:${artist.name}`,
       title: artist.name,
       detail: "Artist radio",
-      art: cover(connection, artist.cover_art, 96),
+      art: cover(connection, artistImage(artist), 96),
+      fallback: cover(connection, artist.cover_art, 96),
       round: true,
       start: () => void startRadio(player, connection, { artist: artist.name }, artist.name),
     })),
@@ -147,6 +149,7 @@ function RadioStarter({ connection }: { connection: string }) {
       title: song.title,
       detail: `Song radio • ${song.artist || "Unknown artist"}`,
       art: cover(connection, song.cover_art, 96),
+      fallback: undefined,
       round: false,
       start: () => void startRadio(player, connection, { trackId: song.id }, song.title),
     })),
@@ -181,6 +184,7 @@ function RadioStarter({ connection }: { connection: string }) {
               >
                 <Artwork
                   src={result.art}
+                  fallbackSrc={result.fallback}
                   sizes="44px"
                   className={result.round ? "size-11 shrink-0 rounded-full" : "size-11 shrink-0"}
                 />

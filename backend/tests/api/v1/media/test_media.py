@@ -94,6 +94,37 @@ def test_cover_is_cached_and_bounded(client, monkeypatch):
     assert list(cache.stored.values()) == [(b"png", "image/png")]
 
 
+def test_an_artist_placeholder_photo_is_404_and_judged_once(client, monkeypatch):
+    cache = FakeCache()
+    monkeypatch.setattr(cover, "media_cache", lambda: cache)
+    navidrome = Mock()
+    navidrome.__enter__ = Mock(return_value=navidrome)
+    navidrome.__exit__ = Mock(return_value=False)
+    navidrome.cover_art.return_value = (b"grey", "image/jpeg")
+    monkeypatch.setattr(cover, "media_navidrome_client", lambda *c: navidrome)
+    monkeypatch.setattr(cover, "is_placeholder", lambda content: True)
+    response = client.get(f"/api/v1/media/connections/{uuid4()}/cover/ar-1")
+    assert response.status_code == 404
+    [(content, content_type)] = cache.stored.values()
+    cached = FakeCache()
+    cached.get = lambda key: CachedMedia(content, content_type)
+    monkeypatch.setattr(cover, "media_cache", lambda: cached)
+    navidrome.cover_art.reset_mock()
+    assert client.get(f"/api/v1/media/connections/{uuid4()}/cover/ar-1").status_code == 404
+    navidrome.cover_art.assert_not_called()
+
+
+def test_album_covers_are_never_judged(client, monkeypatch):
+    monkeypatch.setattr(cover, "media_cache", lambda: None)
+    navidrome = Mock()
+    navidrome.__enter__ = Mock(return_value=navidrome)
+    navidrome.__exit__ = Mock(return_value=False)
+    navidrome.cover_art.return_value = (b"grey", "image/jpeg")
+    monkeypatch.setattr(cover, "media_navidrome_client", lambda *c: navidrome)
+    monkeypatch.setattr(cover, "is_placeholder", lambda content: True)
+    assert client.get(f"/api/v1/media/connections/{uuid4()}/cover/al-1").status_code == 200
+
+
 def test_scrobble_failure_is_a_bare_502(client, monkeypatch):
     monkeypatch.setattr(scrobble, "media_navidrome_client", Mock(side_effect=OSError("down")))
     body = {"connection_id": "c", "song_id": "s"}

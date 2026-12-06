@@ -16,6 +16,7 @@ export default function MediaCard({
   title,
   subtitle,
   src,
+  fallbackSrc,
   art,
   round = false,
   playing = false,
@@ -26,6 +27,8 @@ export default function MediaCard({
   title: string;
   subtitle?: ReactNode;
   src?: string;
+  /** Shown when ``src`` fails (an artist without a photo shows their album art). */
+  fallbackSrc?: string;
   art?: ReactNode;
   round?: boolean;
   /** This collection is what is playing now. */
@@ -37,7 +40,9 @@ export default function MediaCard({
     <article className={cn(styles.card, round && styles.round)}>
       <TransitionLink href={href} className={styles.cardLink} aria-label={title} />
       <div className="relative">
-        {art ?? <Artwork src={src} className={styles.cardArt} sizes="200px" />}
+        {art ?? (
+          <Artwork src={src} fallbackSrc={fallbackSrc} className={styles.cardArt} sizes="200px" />
+        )}
         {onPlay && (
           <button
             type="button"

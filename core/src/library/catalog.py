@@ -192,6 +192,19 @@ def artists(
     return rows, total["total"] if total else 0
 
 
+def songs_by_source(db: Connection, user_id: uuid.UUID, external_ids: list[str]) -> dict[str, str]:
+    """The user's song id for each Navidrome song id they see (others are left out)."""
+    if not external_ids:
+        return {}
+    rows = fetch_all(
+        db,
+        f"""WITH {_VISIBLE}
+            SELECT v.external_id, v.id FROM visible v WHERE v.external_id = ANY(%s)""",
+        (user_id, list(external_ids)),
+    )
+    return {row["external_id"]: str(row["id"]) for row in rows}
+
+
 def listening(db: Connection, user_id: uuid.UUID) -> list[dict[str, Any]]:
     """Every visible song with what mixes rank by: plays, last play, artist and when added."""
     return fetch_all(
