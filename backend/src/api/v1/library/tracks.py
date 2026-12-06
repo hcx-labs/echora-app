@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from fastapi import Depends, Query
 
@@ -32,6 +33,13 @@ class LibraryTrack(ResponseModel):
     source_id: str | None = None
     album_id: str | None = None
     cover_art: str | None = None
+    album_artist: str | None = None
+    artists: list[dict[str, Any]] | None = None
+    """Every artist Navidrome credits (``id``, ``name``)."""
+    track_number: int | None = None
+    disc_number: int | None = None
+    play_count: int | None = None
+    played_at: datetime | None = None
 
 
 class TrackPage(ResponseModel):
@@ -57,6 +65,7 @@ class LibraryTracks(Endpoint):
         q: str = "",
         artist: str = "",
         album: str = "",
+        album_id: str = "",
         sort_by: str = "name",
         sort_direction: str = "asc",
         track_id: uuid.UUID | None = None,
@@ -80,6 +89,7 @@ class LibraryTracks(Endpoint):
                 q=q,
                 artist=artist,
                 album=album,
+                album_id=album_id,
                 sort_by=sort_by,
                 sort_direction=sort_direction,
                 track_id=track_id,

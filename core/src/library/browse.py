@@ -11,6 +11,7 @@ import uuid
 from typing import Any
 
 from psycopg import Connection
+from psycopg.types.json import Jsonb
 
 from core.db.connection import fetch_all, fetch_one
 from core.errors import InvalidQueryError
@@ -20,7 +21,29 @@ SORT_COLUMNS = {
     "artist": "lower(t.artist)",
     "released": "t.year",
     "date_added": "source.date_added",
+    "play_count": "source.play_count",
+    "played_at": "source.played_at",
+    # Disc then track: an album's running order.
+    "album_order": "source.disc_number {direction} NULLS LAST, source.track_number",
 }
+NULLS_LAST = {"artist", "released", "date_added", "play_count", "played_at", "album_order"}
+
+# What the song page reads from the user's Navidrome copy of a song (``source``).
+SOURCE_COLUMNS = """ts.external_id, ts.source_data->>'albumId' AS album_id,
+       ts.source_data->>'coverArt' AS cover_art,
+       (ts.source_data->>'created')::timestamptz AS date_added,
+       coalesce(nullif(ts.source_data->>'displayAlbumArtist',''),
+                ts.source_data#>>'{albumArtists,0,name}') AS album_artist,
+       nullif(ts.source_data->>'artistId','') AS artist_id,
+       CASE WHEN jsonb_typeof(ts.source_data->'artists')='array'
+            THEN ts.source_data->'artists' END AS artists,
+       CASE WHEN ts.source_data->>'track' ~ '^[0-9]+$'
+            THEN (ts.source_data->>'track')::int END AS track_number,
+       CASE WHEN ts.source_data->>'discNumber' ~ '^[0-9]+$'
+            THEN (ts.source_data->>'discNumber')::int END AS disc_number,
+       CASE WHEN ts.source_data->>'playCount' ~ '^[0-9]+$'
+            THEN (ts.source_data->>'playCount')::int ELSE 0 END AS play_count,
+       (ts.source_data->>'played')::timestamptz AS played_at"""
 
 
 def _values(value, *, split_commas=True):
@@ -134,11 +157,14 @@ def track_page(
     sort_by: str = "name",
     sort_direction: str = "asc",
     track_id: uuid.UUID | None = None,
+    album_id: str = "",
+    track_ids: list[uuid.UUID] | None = None,
     **filters: Any,
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of the user's songs and how many match in all.
 
-    The search narrows by text, artist, album or one song; ``filters`` are ``predicates``'s.
+    The search narrows by text, artist, album (by name, or by the Navidrome ``album_id``), one
+    song or several (``track_ids``); ``filters`` are ``predicates``'s.
     """
     sort_column = SORT_COLUMNS.get(sort_by)
     if sort_column is None:
@@ -146,8 +172,8 @@ def track_page(
     if sort_direction not in {"asc", "desc"}:
         raise InvalidQueryError("Unknown sort direction")
     direction = sort_direction.upper()
-    nulls = " NULLS LAST" if sort_by in {"artist", "released", "date_added"} else ""
-    ordering = f"{sort_column} {direction}{nulls}, lower(t.title), t.id"
+    nulls = " NULLS LAST" if sort_by in NULLS_LAST else ""
+    ordering = f"{sort_column.format(direction=direction)} {direction}{nulls}, lower(t.title), t.id"
     clauses: list[str] = [
         "EXISTS (SELECT 1 FROM user_track_links visible_links "
         "WHERE visible_links.track_id=t.id AND visible_links.user_id=%s)"
@@ -156,14 +182,31 @@ def track_page(
     if track_id is not None:
         clauses.append("t.id = %s")
         parameters.append(track_id)
+    if track_ids is not None:
+        clauses.append("t.id = ANY(%s)")
+        parameters.append(list(track_ids))
+    if album_id:
+        clauses.append(
+            "EXISTS (SELECT 1 FROM user_track_links album_links JOIN track_sources album_source"
+            " ON album_source.library_id=album_links.library_id"
+            " AND album_source.track_id=album_links.track_id"
+            " AND album_source.external_id=album_links.external_id"
+            " WHERE album_links.user_id=%s AND album_links.track_id=t.id"
+            " AND album_source.source_data->>'albumId'=%s)"
+        )
+        parameters.extend([user_id, album_id])
     if q.strip():
         clauses.append(
             "(t.title ILIKE %s OR t.artist ILIKE %s OR t.album ILIKE %s OR array_to_string(t.genres, ' ') ILIKE %s)"
         )
         parameters.extend([f"%{q.strip()}%"] * 4)
     if artist:
-        clauses.append("t.artist = %s")
-        parameters.append(artist)
+        # The artist tag, or one of the artists Navidrome credits ("A • B" is A and B).
+        clauses.append(
+            "(t.artist = %s OR EXISTS (SELECT 1 FROM track_sources credit"
+            " WHERE credit.track_id=t.id AND credit.source_data->'artists' @> %s::jsonb))"
+        )
+        parameters.extend([artist, Jsonb([{"name": artist}])])
     if album:
         clauses.append("t.album = %s")
         parameters.append(album)
@@ -179,13 +222,13 @@ def track_page(
                    source.date_added,
                    (SELECT count(DISTINCT e.run_id) FROM current_embeddings e
                     WHERE e.track_id=t.id AND e.embedding_type='audio-track') AS embedding_runs,
-                   source.external_id AS source_id, source.album_id, source.cover_art
+                   source.external_id AS source_id, source.album_id, source.cover_art,
+                   source.album_artist, source.artist_id, source.artists, source.track_number,
+                   source.disc_number, source.play_count, source.played_at
             FROM tracks t
             LEFT JOIN lyrics l ON l.track_id=t.id
             LEFT JOIN LATERAL (
-              SELECT ts.external_id, ts.source_data->>'albumId' AS album_id,
-                     ts.source_data->>'coverArt' AS cover_art,
-                     (ts.source_data->>'created')::timestamptz AS date_added
+              SELECT {SOURCE_COLUMNS}
               FROM track_sources ts
               JOIN user_track_links source_links
                 ON source_links.user_id=%s AND source_links.library_id=ts.library_id
