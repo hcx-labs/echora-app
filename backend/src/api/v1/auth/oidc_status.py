@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.api.endpoint import Endpoint
 from backend.api.v1.auth._models import OidcState
+from backend.config import OidcConfig
 from backend.sessions.oidc import oidc_client
 
 
@@ -15,4 +16,5 @@ class OidcStatus(Endpoint):
     response = OidcState
 
     def handle(self) -> dict[str, object]:
-        return {"configured": oidc_client() is not None, "provider": "OIDC"}
+        configured = oidc_client() is not None or bool(OidcConfig.load().dev_login_email)
+        return {"configured": configured, "provider": "OIDC"}

@@ -1,6 +1,11 @@
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
+from fastapi.testclient import TestClient
+
 import backend.api.v1.auth.logout as logout
+import backend.api.v1.auth.oidc_start as oidc_start
+from core.config import reset_config_cache
 
 
 def test_me_returns_only_public_fields(client, user):
@@ -47,3 +52,38 @@ def test_oidc_unconfigured(anonymous):
 
 def test_callback_route_keeps_its_name(app):
     assert app.url_path_for("oidc_callback") == "/api/v1/auth/oidc/callback"
+
+
+def test_dev_login_signs_in_without_the_provider_on_localhost(app, monkeypatch):
+    monkeypatch.setenv("ECHORA_OIDC_DEV_LOGIN_EMAIL", "me@example.com")
+    reset_config_cache()
+    signed_in = Mock(return_value=("token", datetime(2030, 1, 1, tzinfo=UTC)))
+    monkeypatch.setattr(oidc_start, "dev_sign_in", signed_in)
+    with TestClient(app, base_url="http://localhost:3000") as local:
+        assert local.get("/api/v1/auth/oidc/status").json()["configured"] is True
+        response = local.get("/api/v1/auth/oidc/start", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "http://localhost:3000/home"
+    assert response.headers["set-cookie"].startswith("echora_session=token")
+    signed_in.assert_called_once_with("me@example.com")
+
+
+def test_dev_login_refuses_a_deployment_even_with_a_forged_host(app, monkeypatch):
+    monkeypatch.setenv("ECHORA_OIDC_DEV_LOGIN_EMAIL", "me@example.com")
+    monkeypatch.setenv("ECHORA_OIDC_POST_LOGIN_REDIRECT", "https://echora.example.com/home")
+    reset_config_cache()
+    signed_in = Mock()
+    monkeypatch.setattr(oidc_start, "dev_sign_in", signed_in)
+    with TestClient(app, base_url="http://localhost:3000") as forged:
+        assert forged.get("/api/v1/auth/oidc/start").status_code == 403
+    signed_in.assert_not_called()
+
+
+def test_dev_login_refuses_other_hosts(app, monkeypatch):
+    monkeypatch.setenv("ECHORA_OIDC_DEV_LOGIN_EMAIL", "me@example.com")
+    reset_config_cache()
+    signed_in = Mock()
+    monkeypatch.setattr(oidc_start, "dev_sign_in", signed_in)
+    with TestClient(app, base_url="https://echora.example.com") as remote:
+        assert remote.get("/api/v1/auth/oidc/start").status_code == 403
+    signed_in.assert_not_called()

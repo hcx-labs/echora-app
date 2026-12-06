@@ -77,6 +77,11 @@ def email_in_use(session: Session, email: str) -> bool:
     return session.scalar(select(User.id).where(func.lower(User.email) == email)) is not None
 
 
+def by_email(session: Session, email: str) -> User | None:
+    """The account with this address (compared case-insensitively; pass it casefolded)."""
+    return session.scalar(select(User).where(func.lower(User.email) == email))
+
+
 def active_admin_count(session: Session) -> int:
     """Administrators who are not blocked."""
     return session.scalar(

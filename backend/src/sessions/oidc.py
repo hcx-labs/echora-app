@@ -106,3 +106,23 @@ def sign_in(claims: Mapping[str, Any]) -> tuple[str, datetime]:
         users.drop_expired_sessions(session, datetime.now(UTC))
         token, expires_at, _ = create_session(session, user.id)
     return token, expires_at
+
+
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def dev_sign_in(email: str) -> tuple[str, datetime]:
+    """Open a session for the existing account with ``email`` (``ECHORA_OIDC_DEV_LOGIN_EMAIL``).
+
+    Local development only: the caller checks the request came to a loopback host. No account
+    is created.
+    """
+    email = email.strip().casefold()
+    with session_scope() as session:
+        user = users.by_email(session, email)
+        if user is None:
+            raise HTTPException(status_code=404, detail="The dev login account does not exist")
+        if user.is_blocked:
+            raise HTTPException(status_code=403, detail="This Echora account is blocked")
+        token, expires_at, _ = create_session(session, user.id)
+    return token, expires_at
