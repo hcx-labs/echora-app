@@ -15,4 +15,9 @@
 .playTrack time{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
 .actions{padding-right:8px}
 .extra{grid-column:1 / -1;padding:0 12px 10px 108px;font-size:12px}
+/* Inside an album the cover and album name are the page's own. */
+.inAlbum .playTrack{grid-template-columns:28px minmax(0,1fr) 44px}
+.inAlbum .art,.inAlbum .album{display:none}
+.inAlbum .extra{padding-left:54px}
 @media(max-width:650px){.playTrack{grid-template-columns:20px 40px minmax(0,1fr) 38px;gap:10px;padding:8px 4px}.art{width:40px;height:40px}.album{display:none}.extra{padding-left:74px}}
+@media(max-width:650px){.inAlbum .playTrack{grid-template-columns:20px minmax(0,1fr) 38px}.inAlbum .extra{padding-left:34px}}

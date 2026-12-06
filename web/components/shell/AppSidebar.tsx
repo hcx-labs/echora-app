@@ -2,14 +2,19 @@
 import {
   AudioLines,
   ChevronsUpDown,
+  Disc3,
   Home,
   LibraryBig,
   ListMusic,
   LogOut,
+  MicVocal,
+  Music2,
   Orbit,
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
+  WandSparkles,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -25,15 +30,39 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
-const links = [
-  { href: "/home", label: "Home", Icon: Home },
-  { href: "/library", label: "Library", Icon: LibraryBig },
-  { href: "/curate", label: "Curations", Icon: ListMusic },
-  { href: "/galaxy", label: "Music galaxy", Icon: Orbit },
-  { href: "/sync", label: "Sync", Icon: RefreshCw },
-  { href: "/settings", label: "Settings", Icon: Settings },
-];
 import type { SidebarCuration } from "./sidebarCurations";
+
+type Link = { href: string; label: string; Icon: typeof Home };
+const groups: { label?: string; links: Link[] }[] = [
+  {
+    links: [
+      { href: "/home", label: "Home", Icon: Home },
+      { href: "/mixes", label: "Made for you", Icon: Sparkles },
+    ],
+  },
+  {
+    label: "Your library",
+    links: [
+      { href: "/library", label: "Songs", Icon: Music2 },
+      { href: "/albums", label: "Albums", Icon: Disc3 },
+      { href: "/artists", label: "Artists", Icon: MicVocal },
+    ],
+  },
+  {
+    label: "Explore",
+    links: [
+      { href: "/curate", label: "Curations", Icon: WandSparkles },
+      { href: "/galaxy", label: "Music galaxy", Icon: Orbit },
+    ],
+  },
+  {
+    label: "Manage",
+    links: [
+      { href: "/sync", label: "Sync", Icon: RefreshCw },
+      { href: "/settings", label: "Settings", Icon: Settings },
+    ],
+  },
+];
 
 export default function AppSidebar({
   onboarding = false,
@@ -60,13 +89,10 @@ export default function AppSidebar({
       window.location.assign(new URL("/login", window.location.origin));
     }
   }
-  const items = onboarding
-    ? [{ href: "/setup", label: "Connect library", Icon: LibraryBig }]
-    : links;
-  const isActive = (href: string) =>
-    pathname === href ||
-    pathname.startsWith(`${href}/`) ||
-    (href === "/library" && pathname.startsWith("/artists/"));
+  const sections = onboarding
+    ? [{ links: [{ href: "/setup", label: "Connect library", Icon: LibraryBig }] }]
+    : groups;
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <nav aria-label="Main" className="flex h-full min-h-0 flex-col bg-nav">
@@ -81,32 +107,41 @@ export default function AppSidebar({
         </TransitionLink>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        <ul className="space-y-0.5">
-          {items.map(({ href, label, Icon }) => {
-            const active = isActive(href);
-            return (
-              <li key={href}>
-                <TransitionLink
-                  href={href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative flex h-10 items-center gap-3 px-3 text-[13px] font-medium transition-colors",
-                    active
-                      ? "bg-raised text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:bg-primary"
-                      : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                  )}
-                >
-                  <Icon
-                    className={cn("size-[18px]", active && "text-primary")}
-                    strokeWidth={1.75}
-                  />
-                  {label}
-                </TransitionLink>
-              </li>
-            );
-          })}
-        </ul>
+        {sections.map((group, groupIndex) => (
+          <div key={group.label ?? groupIndex} className={cn(groupIndex > 0 && "mt-5")}>
+            {"label" in group && group.label && (
+              <h2 className="mb-1 px-3 text-[11px] font-semibold tracking-[0.08em] text-subtle-foreground uppercase">
+                {group.label}
+              </h2>
+            )}
+            <ul className="space-y-0.5">
+              {group.links.map(({ href, label, Icon }) => {
+                const active = isActive(href);
+                return (
+                  <li key={href}>
+                    <TransitionLink
+                      href={href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative flex h-9 items-center gap-3 px-3 text-[13px] font-medium transition-colors",
+                        active
+                          ? "bg-raised text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:bg-primary"
+                          : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                      )}
+                    >
+                      <Icon
+                        className={cn("size-[18px]", active && "text-primary")}
+                        strokeWidth={1.75}
+                      />
+                      {label}
+                    </TransitionLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
         {!onboarding && (
           <section className="mt-8" aria-labelledby="sidebar-curations">
             <div className="mb-2 flex items-center justify-between pr-1 pl-3">

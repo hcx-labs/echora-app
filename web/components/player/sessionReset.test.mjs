@@ -16,7 +16,7 @@ test("session expiry clears account data, stops audio, and invalidates pending w
   const ref = current => ({ current });
   const context = {
     playbackSessionRef: ref(4), trackRef: ref({ id: "old" }),
-    queueRef: ref([{ id: "old" }]), queueIndexRef: ref(0),
+    queueRef: ref([{ id: "old" }]), originalQueueRef: ref([{ id: "old" }]), queueIndexRef: ref(0),
     lyricsCacheRef: ref(new Map([["old", { text: "private" }]])),
     lyricsGenerationRef: ref(new Map([["old", 1]])),
     paletteRef: ref({ accent: [1, 2, 3] }), paletteTrackRef: ref("old"),
@@ -38,6 +38,7 @@ test("session expiry clears account data, stops audio, and invalidates pending w
   assert.equal(context.playbackSessionRef.current, 5);
   assert.equal(context.trackRef.current, null);
   assert.equal(context.queueRef.current.length, 0);
+  assert.equal(context.originalQueueRef.current.length, 0);
   assert.equal(context.queueIndexRef.current, -1);
   assert.equal(context.lyricsCacheRef.current.size, 0);
   assert.equal(context.lyricsGenerationRef.current.size, 0);

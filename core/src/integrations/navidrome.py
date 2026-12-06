@@ -240,6 +240,19 @@ class NavidromeClient:
                 "source": "navidrome",
             }
 
+    def artist_info(self, artist_id: str, count: int = 20) -> dict[str, object]:
+        """An artist's biography, images and similar artists in the library.
+
+        Navidrome's metadata agents fetch these once; Navidrome keeps them.
+        """
+        payload = self._request("getArtistInfo2", id=artist_id, count=count)
+        return dict(payload.get("artistInfo2") or {})
+
+    def top_songs(self, artist: str, count: int = 10) -> list[dict[str, object]]:
+        """The artist's most popular songs by the metadata agents' charts, those in the library."""
+        payload = self._request("getTopSongs", artist=artist, count=count)
+        return list((payload.get("topSongs") or {}).get("song") or [])
+
     def playlists(self) -> list[dict[str, object]]:
         payload = self._request("getPlaylists")
         return list(payload.get("playlists", {}).get("playlist", []))

@@ -112,6 +112,22 @@ A user-specific summary built from observed listening activity.
 
 One coherent mode within a taste profile. A taste profile can contain several weighted facets.
 
+## Album
+
+A release as the user's music server groups it (Navidrome's album id), made of the user's visible tracks on it. Tracks without an album id group by album name.
+
+## Credited artist
+
+Each artist the music server credits on a track ("A • B" credits A and B). Artist pages, artist filters and artist radio include every track an artist is credited on, features included.
+
+## Radio
+
+A generated queue that starts from one track or one artist and follows the tracks nearest to it, a few per artist, ranked with the user's plugin ranking profile.
+
+## Mix
+
+A daily generated queue made for the user from listening: one per favourite artist, a discovery mix of unplayed tracks near the most played ones, forgotten favourites and fresh additions. A mix is the same all day and changes the next; it is not stored as a playlist.
+
 ## Sonic journey
 
 An ordered playlist of real tracks that follows intermediate targets between two tracks in a chosen representation or similarity blend.

@@ -1051,6 +1051,12 @@
   margin-top: 4px;
   font-size: 14px;
 }
+.queueModes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .staged .queueFooter {
   width: min(100%, 920px);
   margin: 0 auto;

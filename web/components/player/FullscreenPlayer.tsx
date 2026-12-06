@@ -1,5 +1,6 @@
 "use client";
 
+import { RepeatButton, ShuffleButton } from "./QueueModes";
 import {
   ALargeSmall,
   ChevronDown,
@@ -806,13 +807,19 @@ export default function FullscreenPlayer() {
       </ScrollArea>
       <footer className={styles.queueFooter}>
         <span>{upcoming} upcoming</span>
-        <Button variant="ghost" size="sm" onClick={player.clearQueue} disabled={upcoming === 0}>
-          Clear upcoming
-        </Button>
+        <span className={styles.queueModes}>
+          <ShuffleButton />
+          <RepeatButton />
+          <Button variant="ghost" size="sm" onClick={player.clearQueue} disabled={upcoming === 0}>
+            Clear upcoming
+          </Button>
+        </span>
       </footer>
     </div>
   );
-  const hasNext = player.queueIndex >= 0 && player.queueIndex < player.queue.length - 1;
+  const hasNext =
+    player.queueIndex >= 0 &&
+    (player.queueIndex < player.queue.length - 1 || player.repeat !== "off");
   const toggleMobileView = (view: "lyrics" | "queue") =>
     setMobileView((current) => (current === view ? "artwork" : view));
   // Phones: full screen over the player bar, with its own playback controls.

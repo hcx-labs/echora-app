@@ -1,7 +1,22 @@
 "use client";
 
-import { Ellipsis, Info, ListPlus, Music2, Play, SquarePen, VolumeX, X } from "lucide-react";
+import {
+  Disc3,
+  Ellipsis,
+  Info,
+  ListEnd,
+  ListPlus,
+  Music2,
+  Play,
+  Radio,
+  SquarePen,
+  UserRound,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { albumHref, artistHref, creditedArtists, startRadio } from "../library/catalog";
 import type { PlayerTrack } from "../player/PlayerProvider";
 import { usePlayer } from "../player/PlayerProvider";
 import { Button } from "../ui/button";
@@ -39,6 +54,9 @@ type Track = {
   lyrics_status?: string;
   lyrics_text?: string;
   lyrics_language?: string;
+  album?: string | null;
+  album_id?: string | null;
+  artists?: { id?: string; name: string }[] | null;
 };
 type Lyrics = {
   text?: string | null;
@@ -57,6 +75,7 @@ export default function TrackMenu({
   onSaved: (patch: TrackPatch) => void;
 }) {
   const player = usePlayer();
+  const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -68,11 +87,13 @@ export default function TrackMenu({
     if (!busy) setEditorOpen(false);
   };
   const playable = Boolean(track.streamUrl && track.source_id);
+  const artists = creditedArtists(track);
   const playerTrack: PlayerTrack | null = playable
     ? {
         id: track.id,
         title: track.title,
         artist: track.artist,
+        album: track.album || undefined,
         durationSeconds: track.duration_seconds,
         streamUrl: track.streamUrl!,
         coverUrl: track.coverUrl,
@@ -198,6 +219,39 @@ export default function TrackMenu({
             <ListPlus />
             Play next
           </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!playerTrack}
+            onSelect={() => {
+              if (!playerTrack) return;
+              player.addToQueue([playerTrack]);
+              toast.success("Added to queue", { description: track.title });
+            }}
+          >
+            <ListEnd />
+            Add to queue
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!track.connectionId}
+            onSelect={() =>
+              void startRadio(player, track.connectionId || "", { trackId: track.id }, track.title)
+            }
+          >
+            <Radio />
+            Start song radio
+          </DropdownMenuItem>
+          {(track.album_id || artists.length > 0) && <DropdownMenuSeparator />}
+          {track.album_id && (
+            <DropdownMenuItem onSelect={() => router.push(albumHref(track.album_id!))}>
+              <Disc3 />
+              Go to album
+            </DropdownMenuItem>
+          )}
+          {artists.slice(0, 3).map((name) => (
+            <DropdownMenuItem key={name} onSelect={() => router.push(artistHref(name))}>
+              <UserRound />
+              <span className="truncate">{artists.length > 1 ? name : "Go to artist"}</span>
+            </DropdownMenuItem>
+          ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={busy} onSelect={() => void openEditor()}>
             <SquarePen />

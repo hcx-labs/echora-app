@@ -5,7 +5,14 @@ import LoadingImage from "../media/LoadingImage";
 import { useNowPlaying } from "../player/PlayerProvider";
 import styles from "./Artwork.module.css";
 
-type Props = { src?: string; alt?: string; className?: string; sizes?: string; trackId?: string };
+type Props = {
+  src?: string;
+  fallbackSrc?: string;
+  alt?: string;
+  className?: string;
+  sizes?: string;
+  trackId?: string;
+};
 
 /**
  * Track or album artwork. Pass `trackId` and the art is accented whenever that
@@ -22,9 +29,32 @@ function TrackArtwork({ trackId, ...props }: Props & { trackId: string }) {
   return <ArtworkFrame {...props} state={state} />;
 }
 
-function ArtworkFrame({ src, alt = "", className = "", sizes = "48px", state }: Props & { state?: "playing" | "paused" }) {
-  return <span className={`${styles.artwork} ${className}`} data-now-playing={state}>
-    {src ? <LoadingImage src={src} alt={alt} sizes={sizes} /> : <Disc3 aria-hidden="true" />}
-    {state && <span className={styles.nowPlaying} role="img" aria-label={state === "playing" ? "Now playing" : "Paused"}><i /><i /><i /></span>}
-  </span>;
+function ArtworkFrame({
+  src,
+  fallbackSrc,
+  alt = "",
+  className = "",
+  sizes = "48px",
+  state,
+}: Props & { state?: "playing" | "paused" }) {
+  return (
+    <span className={`${styles.artwork} ${className}`} data-now-playing={state}>
+      {src ? (
+        <LoadingImage key={src} src={src} fallbackSrc={fallbackSrc} alt={alt} sizes={sizes} />
+      ) : (
+        <Disc3 aria-hidden="true" />
+      )}
+      {state && (
+        <span
+          className={styles.nowPlaying}
+          role="img"
+          aria-label={state === "playing" ? "Now playing" : "Paused"}
+        >
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
+    </span>
+  );
 }
