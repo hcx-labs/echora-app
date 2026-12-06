@@ -72,6 +72,9 @@ class OidcConfig(EchoraConfig, env_prefix="ECHORA_OIDC_"):
     )
     require_verified_email: bool = setting(False, legacy="OIDC_REQUIRE_VERIFIED_EMAIL")
     bootstrap_admin_email: str = setting("", legacy="OIDC_BOOTSTRAP_ADMIN_EMAIL")
+    # Local development only: sign-in opens a session for this existing account without the
+    # provider, and only for requests to localhost. Never set it on a deployment.
+    dev_login_email: str = setting("")
 
 
 class MediaCacheConfig(EchoraConfig, env_prefix="ECHORA_MEDIA_CACHE_"):
