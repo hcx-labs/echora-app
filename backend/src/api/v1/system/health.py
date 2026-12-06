@@ -20,5 +20,7 @@ class Health(Endpoint):
     path = "/health"
     response = HealthStatus
 
-    def handle(self) -> dict[str, str]:
+    # Async on purpose: it answers on the event loop, so probes still pass while every worker
+    # thread waits on something slow (Navidrome thumbnails). A busy API is not a dead one.
+    async def handle(self) -> dict[str, str]:
         return {"status": "ok", "service": "echora-backend"}
