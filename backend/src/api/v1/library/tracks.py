@@ -34,6 +34,8 @@ class LibraryTrack(ResponseModel):
     album_id: str | None = None
     cover_art: str | None = None
     album_artist: str | None = None
+    artist_id: str | None = None
+    """Navidrome's id of the song's (first) artist."""
     artists: list[dict[str, Any]] | None = None
     """Every artist Navidrome credits (``id``, ``name``)."""
     track_number: int | None = None

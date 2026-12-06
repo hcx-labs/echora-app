@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from "react";
 
-type Props = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children: ReactNode };
+type Props = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children?: ReactNode };
 
 export default function TransitionLink({ href, children, onClick, ...props }: Props) {
   const router = useRouter();

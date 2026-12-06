@@ -1,0 +1,531 @@
+/* Streaming-style building blocks: cards, shelves, mix covers and collection heroes. */
+
+/* Cards */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  margin: -10px;
+  color: var(--muted-foreground);
+  transition: background-color 0.16s;
+}
+.card:hover,
+.card:focus-within {
+  background: var(--surface);
+}
+.cardLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.cardLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.cardArt {
+  position: relative;
+  width: 100%;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35);
+}
+.round .cardArt,
+.round .cardArt > span {
+  border-radius: 9999px;
+}
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cardText strong {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardText small {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.round .cardText {
+  align-items: center;
+  text-align: center;
+}
+/* The play button rises out of the artwork on hover, like a record leaving its sleeve. */
+.cardPlay {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--primary-foreground, #06101c);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s,
+    filter 0.14s;
+}
+.cardPlay svg {
+  width: 18px;
+  height: 18px;
+}
+.cardPlay:hover {
+  filter: brightness(1.1);
+  transform: scale(1.05);
+}
+.card:hover .cardPlay,
+.card:focus-within .cardPlay,
+.cardPlay[data-active] {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .cardPlay {
+    opacity: 1;
+    transform: none;
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Shelves: one row that scrolls sideways, with a grid of cards fitting its width. */
+.shelf {
+  margin-top: 36px;
+}
+.shelf:first-child {
+  margin-top: 8px;
+}
+.shelfHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.shelfHeader h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.shelfHeader p {
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.shelfTools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.shelfTools a {
+  margin-right: 6px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.shelfTools a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+.shelfRow {
+  --card: clamp(136px, 15vw, 188px);
+  display: grid;
+  grid-auto-columns: var(--card);
+  grid-auto-flow: column;
+  gap: 20px;
+  padding: 10px;
+  margin: -10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 10px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.shelfRow::-webkit-scrollbar {
+  display: none;
+}
+.shelfRow > * {
+  scroll-snap-align: start;
+}
+.wide {
+  --card: clamp(220px, 24vw, 300px);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 42vw), 1fr));
+  gap: 28px 20px;
+}
+.skeleton {
+  aspect-ratio: 1;
+  background: linear-gradient(100deg, var(--surface) 30%, var(--raised) 50%, var(--surface) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.round .skeleton {
+  border-radius: 9999px;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* Mix covers: four sleeves under a wash of the mix's colour, the title set on top. */
+.mixCover {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--raised);
+  isolation: isolate;
+}
+.mixTile {
+  width: 100%;
+  height: 100%;
+}
+.mixCover.single {
+  grid-template-columns: 1fr;
+}
+.mixCover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.78)),
+    linear-gradient(135deg, var(--mix-hue) 0%, transparent 70%);
+  mix-blend-mode: normal;
+  opacity: 0.92;
+}
+.mixLabel {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  left: 12px;
+  z-index: 2;
+  color: #fff;
+  font-size: clamp(15px, 1.6vw, 21px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+}
+.mixLabel small {
+  display: block;
+  margin-bottom: 4px;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mixBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  backdrop-filter: blur(6px);
+}
+.mixBadge svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Collection heroes: album, artist, mix and curation headers. */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  padding: 48px var(--gutter) 28px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.heroBackdrop {
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(60px) saturate(1.4) brightness(0.55);
+  opacity: 0.85;
+  transform: scale(1.1);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent 0%, var(--workspace) 100%);
+}
+.heroArt {
+  flex-shrink: 0;
+  width: clamp(148px, 18vw, 232px);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+}
+.round .heroArt,
+.round .heroArt > span {
+  border-radius: 9999px;
+}
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.heroKind {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.heroTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(28px, 5.2vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.heroMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.heroMeta > * + *::before {
+  content: "•";
+  margin: 0 8px;
+  opacity: 0.6;
+}
+.heroMeta a {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.heroMeta a:hover {
+  text-decoration: underline;
+}
+.heroDescription {
+  max-width: 68ch;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 4px var(--gutter) 20px;
+}
+.bigPlay {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--primary-foreground, #06101c);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+  transition:
+    transform 0.14s,
+    filter 0.14s;
+}
+.bigPlay:hover {
+  filter: brightness(1.08);
+  transform: scale(1.04);
+}
+.bigPlay:disabled {
+  opacity: 0.45;
+  transform: none;
+}
+.bigPlay svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 650px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding-top: 28px;
+  }
+  .round.hero {
+    align-items: center;
+    text-align: center;
+  }
+  .round .heroMeta {
+    justify-content: center;
+  }
+  .heroArt {
+    width: min(56vw, 220px);
+  }
+  .bigPlay {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+/* Quick picks: compact tiles at the top of Home. */
+.quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+.quickTile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 60px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.14s;
+}
+.quickTile:hover {
+  background: var(--raised);
+}
+.quickTile > :first-child {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+}
+.quickTile .quickName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quickTile .cardPlay {
+  right: 10px;
+  bottom: auto;
+  width: 34px;
+  height: 34px;
+}
+.quickTile .cardPlay svg {
+  width: 14px;
+  height: 14px;
+}
+.quickTile:hover .cardPlay,
+.quickTile:focus-within .cardPlay {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 650px) {
+  .quick {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .quickTile {
+    gap: 8px;
+    height: 52px;
+    font-size: 12px;
+  }
+  .quickTile > :first-child {
+    width: 52px;
+    height: 52px;
+  }
+  .quickTile .cardPlay {
+    display: none;
+  }
+}
+
+/* Section titles inside collection pages. */
+.sectionTitle {
+  margin: 36px 0 14px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.discTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background-color 0.14s,
+    color 0.14s;
+}
+.chip:hover {
+  color: var(--foreground);
+  background: var(--surface);
+}
+.chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--foreground);
+  color: var(--workspace);
+}

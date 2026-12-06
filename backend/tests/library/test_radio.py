@@ -100,3 +100,53 @@ def test_track_radio_needs_analysis(listening):
 @pytest.mark.parametrize("query", ["", "?artist=Aria&track_id=" + str(uuid.UUID(int=2))])
 def test_radio_takes_one_seed(client, query):
     assert client.get(f"/api/v1/library/radio{query}").status_code == 422
+
+
+SONG_ROW = {
+    "id": uuid.UUID(int=7),
+    "title": "First",
+    "artist": "Aria • Bo",
+    "album": "Night",
+    "year": 2020,
+    "duration_seconds": 180.0,
+    "genres": ["pop"],
+    "ingested_at": NOW,
+    "lyrics_status": "available",
+    "date_added": NOW,
+    "embedding_runs": 1,
+    "source_id": "song-1",
+    "album_id": "al-night",
+    "cover_art": "c1",
+    "album_artist": "Aria",
+    "artist_id": "a1",
+    "artists": [{"id": "a1", "name": "Aria"}, {"id": "b1", "name": "Bo"}],
+    "track_number": 1,
+    "disc_number": 1,
+    "play_count": 3,
+    "played_at": NOW,
+}
+
+
+def test_mixes_and_radio_serve_full_song_rows(client, monkeypatch):
+    import backend.api.v1.library.radio as endpoint
+
+    monkeypatch.setattr(endpoint, "connect", contextlib.nullcontext)
+    monkeypatch.setattr(endpoint, "hydrate", lambda db, user_id, ids: [SONG_ROW])
+    monkeypatch.setattr(
+        endpoint.radio,
+        "mixes",
+        lambda user: [
+            {
+                "id": "fresh",
+                "kind": "fresh",
+                "title": "Fresh Finds",
+                "description": "New",
+                "track_ids": [str(SONG_ROW["id"])],
+            }
+        ],
+    )
+    monkeypatch.setattr(endpoint.radio, "track_radio", lambda user, track_id, count: ["x"])
+    body = client.get("/api/v1/library/mixes").json()
+    assert body["mixes"][0]["tracks"][0]["artists"][1]["name"] == "Bo"
+    body = client.get(f"/api/v1/library/radio?track_id={uuid.UUID(int=7)}").json()
+    assert body["tracks"][0]["track_number"] == 1

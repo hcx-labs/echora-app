@@ -7,8 +7,10 @@ import CopyrightFooter from "./CopyrightFooter";
 
 const titles: Record<string, string> = {
   home: "Home",
-  library: "Library",
-  artists: "Artist",
+  mixes: "Made for you",
+  library: "Songs",
+  albums: "Albums",
+  artists: "Artists",
   curate: "Curations",
   galaxy: "Music galaxy",
   sync: "Sync",

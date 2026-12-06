@@ -5,6 +5,15 @@ import { sizedPlayerCoverArtUrl } from "../media/coverArt";
 import { paletteFromPixels, panelColorFromPalette, type TrackPalette } from "./artworkPalette";
 import { publishPlaybackTime, smoothPlaybackTime, type ClockAnchor } from "./playbackClock";
 import FullscreenPlayer from "./FullscreenPlayer";
+import {
+  appendToQueue,
+  cycleRepeat as nextRepeatMode,
+  nextIndex,
+  shuffleUpcoming,
+  shuffled,
+  unshuffle,
+  type RepeatMode,
+} from "./queueOrder";
 import { readPlaybackPreferences, streamUrlForQuality } from "./playbackPreferences";
 import {
   descriptorRhythm,
@@ -124,9 +133,15 @@ type PlayerState = {
   melody: MelodyPreview | null;
   queue: PlayerTrack[];
   queueIndex: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
   play: (track: PlayerTrack) => void;
-  playQueue: (tracks: PlayerTrack[], startIndex?: number) => void;
+  /** Replace the queue; ``shuffle`` starts from a random song in shuffled order. */
+  playQueue: (tracks: PlayerTrack[], startIndex?: number, options?: { shuffle?: boolean }) => void;
   playNext: (track: PlayerTrack) => void;
+  addToQueue: (tracks: PlayerTrack[]) => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
   next: () => void;
   previous: () => void;
   clearQueue: () => void;
@@ -141,6 +156,8 @@ const PlayerContext = createContext<PlayerState | null>(null);
 const volumeStorageKey = "echora:volume";
 const stemsEnabledStorageKey = "echora:karaoke-stems";
 const stemsBalanceStorageKey = "echora:karaoke-stems-balance";
+const shuffleStorageKey = "echora:shuffle";
+const repeatStorageKey = "echora:repeat";
 // Waiting longer than this for the stems lookup plays the original song instead.
 const STEMS_LOOKUP_TIMEOUT_MS = 3000;
 
@@ -246,6 +263,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const lyricsCacheRef = useRef(new Map<string, PlayerLyrics>());
   const lyricsGenerationRef = useRef(new Map<string, number>());
   const queueIndexRef = useRef(-1);
+  // The queue in the order it was asked for, so turning shuffle off can restore it.
+  const originalQueueRef = useRef<PlayerTrack[]>([]);
+  const shuffleRef = useRef(false);
+  const repeatRef = useRef<RepeatMode>("off");
   const activateQueueIndexRef = useRef<(index: number) => void>(() => {});
   const nextRef = useRef<() => void>(() => {});
   const previousRef = useRef<() => void>(() => {});
@@ -359,6 +380,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [stemsPlaying, setStemsPlaying] = useState(false);
   const [queue, setQueue] = useState<PlayerTrack[]>([]);
   const [queueIndex, setQueueIndex] = useState(-1);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState<RepeatMode>("off");
+  useEffect(() => {
+    // Read after mount: the server render has no storage.
+    const storedRepeat = readStorage(repeatStorageKey);
+    queueMicrotask(() => {
+      shuffleRef.current = readStorage(shuffleStorageKey) === "1";
+      setShuffle(shuffleRef.current);
+      if (storedRepeat === "all" || storedRepeat === "one") {
+        repeatRef.current = storedRepeat;
+        setRepeat(storedRepeat);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const player = new Audio();
@@ -411,6 +446,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playbackSessionRef.current++;
       trackRef.current = null;
       queueRef.current = [];
+      originalQueueRef.current = [];
       queueIndexRef.current = -1;
       lyricsCacheRef.current.clear();
       lyricsGenerationRef.current.clear();
@@ -477,8 +513,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       scrobble(trackRef.current, true);
       window.dispatchEvent(new CustomEvent("echora:playback-state", { detail: false }));
       publishPalette(null);
-      if (queueIndexRef.current >= 0 && queueIndexRef.current < queueRef.current.length - 1)
-        activateQueueIndexRef.current(queueIndexRef.current + 1);
+      const following = nextIndex(
+        queueRef.current.length,
+        queueIndexRef.current,
+        repeatRef.current,
+      );
+      if (following === queueIndexRef.current) {
+        player.currentTime = 0;
+        player.play().catch(() => setPlaying(false));
+      } else if (following >= 0) activateQueueIndexRef.current(following);
       else setPlaying(false);
     };
     const paused = () => {
@@ -810,6 +853,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!player) return;
     if (track?.id !== next.id) {
       queueRef.current = [next];
+      originalQueueRef.current = [next];
       queueIndexRef.current = 0;
       setQueue([next]);
       setQueueIndex(0);
@@ -819,14 +863,64 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       player.play().catch(() => setPlaying(false));
     }
   }
-  function playQueue(tracks: PlayerTrack[], startIndex = 0) {
-    if (!tracks.length) return;
-    const index = Math.min(Math.max(startIndex, 0), tracks.length - 1);
+  function setQueueState(tracks: PlayerTrack[], index: number) {
     queueRef.current = tracks;
     queueIndexRef.current = index;
     setQueue(tracks);
     setQueueIndex(index);
-    load(tracks[index]);
+  }
+  function playQueue(tracks: PlayerTrack[], startIndex = 0, options: { shuffle?: boolean } = {}) {
+    if (!tracks.length) return;
+    originalQueueRef.current = tracks;
+    if (options.shuffle !== undefined && options.shuffle !== shuffleRef.current) {
+      shuffleRef.current = options.shuffle;
+      setShuffle(options.shuffle);
+      writeStorage(shuffleStorageKey, options.shuffle ? "1" : "0");
+    }
+    let ordered = tracks;
+    let index = Math.min(Math.max(startIndex, 0), tracks.length - 1);
+    if (shuffleRef.current) {
+      // "Shuffle play" starts anywhere; picking a song plays it first, then the rest shuffled.
+      ordered =
+        options.shuffle && startIndex === 0
+          ? shuffled(tracks)
+          : [tracks[index], ...shuffled(tracks.filter((_, position) => position !== index))];
+      index = 0;
+    }
+    setQueueState(ordered, index);
+    load(ordered[index]);
+  }
+  function addToQueue(tracks: PlayerTrack[]) {
+    if (!tracks.length) return;
+    if (!trackRef.current || queueIndexRef.current < 0) {
+      playQueue(tracks);
+      return;
+    }
+    originalQueueRef.current = appendToQueue(originalQueueRef.current, tracks);
+    setQueueState(appendToQueue(queueRef.current, tracks), queueIndexRef.current);
+  }
+  function toggleShuffle() {
+    const enabled = !shuffleRef.current;
+    shuffleRef.current = enabled;
+    setShuffle(enabled);
+    writeStorage(shuffleStorageKey, enabled ? "1" : "0");
+    if (queueRef.current.length < 2) return;
+    if (enabled) {
+      originalQueueRef.current = queueRef.current;
+      setQueueState(
+        shuffleUpcoming(queueRef.current, queueIndexRef.current),
+        queueIndexRef.current,
+      );
+    } else {
+      const restored = unshuffle(queueRef.current, queueIndexRef.current, originalQueueRef.current);
+      setQueueState(restored.queue, restored.index);
+    }
+  }
+  function cycleRepeat() {
+    const mode = nextRepeatMode(repeatRef.current);
+    repeatRef.current = mode;
+    setRepeat(mode);
+    writeStorage(repeatStorageKey, mode);
   }
   function playNext(next: PlayerTrack) {
     const current = trackRef.current;
@@ -839,14 +933,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const currentIndex = queue.findIndex((item) => item.id === current.id);
     const insertAt = currentIndex < 0 ? queue.length : currentIndex + 1;
     queue.splice(insertAt, 0, next);
+    if (!originalQueueRef.current.some((item) => item.id === next.id))
+      originalQueueRef.current = appendToQueue(originalQueueRef.current, [next]);
     queueIndexRef.current = currentIndex;
     setQueueIndex(currentIndex);
     queueRef.current = queue;
     setQueue(queue);
   }
   function next() {
-    if (queueIndexRef.current < queueRef.current.length - 1)
-      activateQueueIndex(queueIndexRef.current + 1);
+    const following = nextIndex(queueRef.current.length, queueIndexRef.current, repeatRef.current, {
+      skipped: true,
+    });
+    if (following >= 0 && following !== queueIndexRef.current) activateQueueIndex(following);
   }
   function previous() {
     const player = audio.current;
@@ -861,6 +959,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   previousRef.current = previous;
   function clearQueue() {
     queueRef.current = track ? [track] : [];
+    originalQueueRef.current = queueRef.current;
     queueIndexRef.current = track ? 0 : -1;
     setQueue(queueRef.current);
     setQueueIndex(queueIndexRef.current);
@@ -969,9 +1068,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         expanded,
         queue,
         queueIndex,
+        shuffle,
+        repeat,
         play,
         playQueue,
         playNext,
+        addToQueue,
+        toggleShuffle,
+        cycleRepeat,
         next,
         previous,
         clearQueue,

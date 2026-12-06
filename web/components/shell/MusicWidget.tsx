@@ -4,6 +4,7 @@ import { Maximize2, Minimize2, Pause, Play, SkipBack, SkipForward } from "lucide
 import { sizedPlayerCoverArtUrl } from "../media/coverArt";
 import { FULLSCREEN_CLOSE_EVENT } from "../player/fullscreenEvents";
 import { usePlayer } from "../player/PlayerProvider";
+import { RepeatButton, ShuffleButton } from "../player/QueueModes";
 import VolumeControl from "../player/VolumeControl";
 import WaveformSeek from "../player/WaveformSeek";
 import Artwork from "../ui/Artwork";
@@ -13,7 +14,9 @@ import { formatDuration } from "../ui/TrackRow";
 
 export default function MusicWidget() {
   const player = usePlayer();
-  const hasNext = player.queueIndex >= 0 && player.queueIndex < player.queue.length - 1;
+  const hasNext =
+    player.queueIndex >= 0 &&
+    (player.queueIndex < player.queue.length - 1 || player.repeat !== "off");
   // The fullscreen view owns its exit animation, so closing goes through it rather than straight to state.
   const toggleExpanded = () => {
     if (player.expanded) window.dispatchEvent(new Event(FULLSCREEN_CLOSE_EVENT));
@@ -64,6 +67,7 @@ export default function MusicWidget() {
       </button>
       <div className="flex min-w-0 items-center gap-4">
         <div className="flex items-center gap-1">
+          <ShuffleButton className="max-lg:hidden" />
           <Button
             variant="ghost"
             size="icon-sm"
@@ -99,6 +103,7 @@ export default function MusicWidget() {
           >
             <SkipForward />
           </Button>
+          <RepeatButton className="max-lg:hidden" />
         </div>
         <div className="hidden min-w-0 flex-1 items-center gap-2.5 md:flex">
           <time className="w-9 text-right text-xs tabular-nums text-muted-foreground">

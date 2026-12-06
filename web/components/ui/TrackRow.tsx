@@ -18,7 +18,9 @@ export default function TrackRow({
   actions,
   detail,
   children,
+  inAlbum = false,
 }: {
+  inAlbum?: boolean;
   title: string;
   artist?: string;
   album?: string;
@@ -34,7 +36,9 @@ export default function TrackRow({
   children?: ReactNode;
 }) {
   return (
-    <article className={`${styles.row} ${active ? styles.active : ""}`}>
+    <article
+      className={`${styles.row} ${active ? styles.active : ""} ${inAlbum ? styles.inAlbum : ""}`}
+    >
       <button
         type="button"
         className={styles.playTrack}
