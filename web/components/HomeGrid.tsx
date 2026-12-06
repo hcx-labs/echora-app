@@ -405,7 +405,7 @@ function TopTracks({ connection }: { connection: string }) {
           <h2 id="most-played">Most played</h2>
           <p>
             {top?.source === "navidrome"
-              ? "All-time plays from Navidrome. Connect Last.fm in Settings for weekly and yearly charts."
+              ? "All-time plays from Navidrome."
               : "Your top songs from Last.fm, matched to your library."}
           </p>
         </div>
