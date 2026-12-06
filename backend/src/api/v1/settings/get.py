@@ -7,6 +7,7 @@ from fastapi import Depends
 from backend.api.deps import SessionUser, current_user
 from backend.api.endpoint import Endpoint
 from backend.api.responses import ResponseModel
+from core.curation.listening import lastfm_enabled
 from core.db.connection import connect
 from core.db.session import session_scope
 from core.errors import NotFoundError
@@ -51,8 +52,9 @@ class ConnectionSummary(ResponseModel):
 
 
 class LastFmState(ResponseModel):
-    """Whether Last.fm is connected."""
+    """Whether Last.fm is connected, and whether Echora uses it at all right now."""
 
+    available: bool
     connected: bool
     username: str | None
 
@@ -102,6 +104,7 @@ class GetSettings(Endpoint):
                     "username": connection.username,
                 },
                 "lastfm": {
+                    "available": lastfm_enabled(),
                     "connected": bool(
                         preference.lastfm_username and preference.lastfm_api_key_encrypted
                     ),

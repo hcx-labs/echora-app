@@ -10,6 +10,7 @@ from backend.api.responses import ResponseModel
 from backend.library import top_tracks as ranking
 from core.curation.listening import (
     TOP_TRACK_PERIODS,
+    lastfm_enabled,
     match_navidrome_play_counts,
     match_top_tracks,
     top_tracks,
@@ -46,8 +47,8 @@ class TopTracks(ResponseModel):
 class TopTracksEndpoint(Endpoint):
     """The user's most played library tracks. Echora records no plays itself.
 
-    Last.fm supplies ranked listening periods. Without Last.fm, Navidrome's per-song play counts
-    give an all-time ranking (``source`` says which).
+    Last.fm supplies ranked listening periods while it is enabled (``ECHORA_LASTFM_ENABLED``).
+    Otherwise Navidrome's per-song play counts give an all-time ranking (``source`` says which).
     """
 
     method = "GET"
@@ -68,7 +69,7 @@ class TopTracksEndpoint(Endpoint):
                 if preference and preference.lastfm_api_key_encrypted
                 else None
             )
-        if username and encrypted_key:
+        if lastfm_enabled() and username and encrypted_key:
             try:
                 # Ask for more than we show: some top tracks are not in this library.
                 entries = top_tracks(

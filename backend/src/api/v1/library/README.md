@@ -31,7 +31,7 @@ per-song endpoints answer 404 for songs outside the user's library (except `simi
 | `GET /community-snapshots/{id}` | `community_snapshot.py` |
 | `GET /filter-options` | `filter_options.py` |
 | `GET /facets` | `facets.py` |
-| `GET /top-tracks` | `top_tracks.py` (Last.fm, or Navidrome play counts cached for 5 minutes) |
+| `GET /top-tracks` | `top_tracks.py` (Last.fm while `ECHORA_LASTFM_ENABLED`, else Navidrome play counts cached for 5 minutes) |
 | `GET /concepts` | `concepts.py` |
 | `POST /concepts` | `concept_create.py` |
 | `POST /concepts/preview` | `concept_preview.py` (MuQ-MuLan corpus from `backend/search/corpora.py`) |

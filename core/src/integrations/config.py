@@ -34,6 +34,13 @@ class NavidromeConfig(EchoraConfig, env_prefix="ECHORA_NAVIDROME_"):
 class LastfmConfig(EchoraConfig, env_prefix="ECHORA_LASTFM_"):
     """Last.fm requests."""
 
+    enabled: bool = setting(
+        False,
+        description=(
+            "Read listening history and top tracks from Last.fm. Off since Last.fm's user API "
+            "began requiring a Pro subscription (error 33); stored accounts are kept."
+        ),
+    )
     validation_timeout_seconds: float = setting(15, gt=0, description="Checking an API key.")
     history_timeout_seconds: int = setting(
         20,

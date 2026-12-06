@@ -183,6 +183,8 @@ export default function CurateLibrary() {
   const { playQueue, track: current, playing, toggle } = usePlayer();
   const [connectionId, setConnectionId] = useState("");
   const [historyConnected, setHistoryConnected] = useState(false);
+  // Off while Last.fm is disabled on this Echora (its user API needs Pro now).
+  const [historyAvailable, setHistoryAvailable] = useState(true);
   const [name, setName] = useState("");
   const [activeAspect, setActiveAspect] = useState<CurationAspect>("language");
   const [positive, setPositive] = useState("");
@@ -252,8 +254,11 @@ export default function CurateLibrary() {
           description: reason instanceof Error ? reason.message : "Please sign in again.",
         }),
       );
-    api<{ lastfm: { connected: boolean } }>("/settings")
-      .then((body) => setHistoryConnected(body.lastfm.connected))
+    api<{ lastfm: { available?: boolean; connected: boolean } }>("/settings")
+      .then((body) => {
+        setHistoryAvailable(body.lastfm.available !== false);
+        setHistoryConnected(body.lastfm.connected);
+      })
       .catch(() => {});
     loadCurations();
   }, []);
@@ -329,7 +334,7 @@ export default function CurateLibrary() {
     positiveTracks.length ||
     hasSoundProfile ||
     instrumentalOnly ||
-    (timeEnabled && historyConnected && periodStart && periodEnd) ||
+    (timeEnabled && historyAvailable && historyConnected && periodStart && periodEnd) ||
     (journeyStart.length && journeyEnd.length),
   );
   function fail(title: string, reason: unknown) {
@@ -867,7 +872,7 @@ export default function CurateLibrary() {
                 <Switch
                   id="time-enabled"
                   checked={timeEnabled}
-                  disabled={!historyConnected && !timeEnabled}
+                  disabled={(!historyAvailable || !historyConnected) && !timeEnabled}
                   onCheckedChange={setTimeEnabled}
                 />
                 <Label htmlFor="time-enabled">Use a recurring listening period</Label>
@@ -894,7 +899,11 @@ export default function CurateLibrary() {
                   />
                 </div>
               </div>
-              {historyConnected ? (
+              {!historyAvailable ? (
+                <Notice tone="info" title="Listening periods are unavailable">
+                  Listening history is unavailable for now.
+                </Notice>
+              ) : historyConnected ? (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Uses matched Last.fm listens from the past seven days. Overnight periods use your
                   Settings timezone.
@@ -1005,7 +1014,11 @@ export default function CurateLibrary() {
                 onChange={setFamiliarityPercent}
                 detail={`${familiarityPercent}% familiar · ${100 - familiarityPercent}% new`}
               />
-              {historyConnected ? (
+              {!historyAvailable ? (
+                <p className="text-xs text-subtle-foreground">
+                  Listening history is unavailable for now, so the mix has no effect.
+                </p>
+              ) : historyConnected ? (
                 <p className="text-xs text-subtle-foreground">
                   Uses seven days of matched Last.fm listens.
                 </p>

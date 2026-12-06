@@ -60,7 +60,7 @@ type Settings = {
   profile: { username: string; email: string; display_name: string; is_admin: boolean };
   timezone: string;
   navidrome: { id: string; url: string; username: string } | null;
-  lastfm: { connected: boolean; username?: string };
+  lastfm: { available?: boolean; connected: boolean; username?: string };
   models: {
     transcription_processing_enabled: boolean;
     karaoke_processing_enabled: boolean;
@@ -497,7 +497,15 @@ export default function SettingsView() {
                 {tab === "server" && (
                   <NavidromePluginSettings connectionId={settings?.navidrome?.id ?? null} />
                 )}
-                {tab === "lastfm" && (
+                {tab === "lastfm" && settings?.lastfm.available === false && (
+                  <section>
+                    <SectionHeading title="Listening history" />
+                    <Notice tone="info" title="Unavailable for now">
+                      Listening history is unavailable for now. Your saved connection is kept.
+                    </Notice>
+                  </section>
+                )}
+                {tab === "lastfm" && settings?.lastfm.available !== false && (
                   <form onSubmit={saveLastFm}>
                     <SectionHeading title="Last.fm connection" />
                     <SettingRow
