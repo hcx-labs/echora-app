@@ -125,6 +125,44 @@ def test_album_covers_are_never_judged(client, monkeypatch):
     assert client.get(f"/api/v1/media/connections/{uuid4()}/cover/al-1").status_code == 200
 
 
+def test_covers_run_on_their_own_few_threads(client, monkeypatch):
+    import threading
+    import time
+
+    monkeypatch.setattr(cover, "media_cache", lambda: None)
+    running, peak, lock = [0], [0], threading.Lock()
+
+    def slow_cover(cover_id, size):
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        time.sleep(0.05)
+        with lock:
+            running[0] -= 1
+        return b"png", "image/png"
+
+    navidrome = Mock()
+    navidrome.__enter__ = Mock(return_value=navidrome)
+    navidrome.__exit__ = Mock(return_value=False)
+    navidrome.cover_art.side_effect = slow_cover
+    monkeypatch.setattr(cover, "media_navidrome_client", lambda *c: navidrome)
+    monkeypatch.setattr(cover, "COVER_THREADS", 2)
+    monkeypatch.setattr(cover, "_cover_threads", cover.weakref.WeakKeyDictionary())
+    connection = uuid4()
+    threads = [
+        threading.Thread(
+            target=lambda i=i: client.get(f"/api/v1/media/connections/{connection}/cover/al-{i}")
+        )
+        for i in range(6)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert navidrome.cover_art.call_count == 6
+    assert peak[0] <= 2
+
+
 def test_scrobble_failure_is_a_bare_502(client, monkeypatch):
     monkeypatch.setattr(scrobble, "media_navidrome_client", Mock(side_effect=OSError("down")))
     body = {"connection_id": "c", "song_id": "s"}

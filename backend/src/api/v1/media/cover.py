@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import weakref
+
+import anyio
 from fastapi import Depends, HTTPException, Response
 
 from backend.api.deps import SessionUser, current_user
@@ -12,6 +16,23 @@ from backend.sync.connections import owned_connection
 from core.integrations.navidrome import media_navidrome_client
 
 _CACHE_CONTROL = {"Cache-Control": "private, max-age=3600"}
+# Navidrome can take 10-30 s to make a thumbnail it has not made before, and a page of cards asks
+# for dozens at once. Covers get their own few threads so they cannot hold the API's whole pool.
+COVER_THREADS = 8
+_cover_threads: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, anyio.CapacityLimiter] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def cover_threads() -> anyio.CapacityLimiter:
+    """The cover proxy's own thread limit, one per event loop (a limiter belongs to its loop)."""
+    loop = asyncio.get_running_loop()
+    limiter = _cover_threads.get(loop)
+    if limiter is None:
+        limiter = _cover_threads[loop] = anyio.CapacityLimiter(COVER_THREADS)
+    return limiter
+
+
 # Cached in place of an artist "photo" that is a placeholder, so it is judged once.
 _PLACEHOLDER = "application/x-echora-placeholder"
 
@@ -26,13 +47,20 @@ class Cover(Endpoint):
     method = "GET"
     path = "/connections/{connection_id}/cover/{cover_id:path}"
 
-    def handle(
+    async def handle(
         self,
         connection_id: str,
         cover_id: str,
         size: int = 160,
         user: SessionUser = Depends(current_user),
     ) -> Response:
+        return await anyio.to_thread.run_sync(
+            self.fetch, connection_id, cover_id, size, user, limiter=cover_threads()
+        )
+
+    @staticmethod
+    def fetch(connection_id: str, cover_id: str, size: int, user: SessionUser) -> Response:
+        """Serve the cover from the cache or Navidrome (blocking; run on a cover thread)."""
         credentials = owned_connection(connection_id, user["id"])
         bounded_size = min(max(size, 64), 1600)
         cache = media_cache()
