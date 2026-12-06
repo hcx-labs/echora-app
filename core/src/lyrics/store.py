@@ -12,6 +12,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from core.db.connection import fetch_all, fetch_one
+from core.lyrics.language_codes import normalize_language
 
 
 class LyricsText(TypedDict):
@@ -33,6 +34,7 @@ def save_manual_lyrics(
     db: Connection, track_id: uuid.UUID, text: str, language: str | None
 ) -> None:
     """Store lyrics the user typed; line timing is dropped when the text changes."""
+    language = normalize_language(language)
     db.execute(
         """INSERT INTO lyrics (track_id, source, text, language, provenance, availability_status)
            VALUES (%s,'manual',%s,%s,jsonb_build_object('manual',true,'edited_at',now()::text),'available')
@@ -224,6 +226,7 @@ def save_lyrics(
 
     A transcript or empty result never replaces stored non-empty lyrics.
     """
+    language = normalize_language(language)
     row = fetch_one(
         db,
         """INSERT INTO lyrics (track_id, source, text, language, provenance, availability_status)
@@ -327,6 +330,7 @@ def refine_transcript(
     provenance: dict[str, Any],
 ) -> int:
     """Replace the song's transcript if it is still ``draft``; how many rows changed."""
+    language = normalize_language(language)
     with db.cursor() as cursor:
         cursor.execute(
             """UPDATE lyrics SET text=%s, language=%s, provenance=%s

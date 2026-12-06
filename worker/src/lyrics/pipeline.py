@@ -24,6 +24,7 @@ from core.integrations.navidrome import NavidromeClient
 from core.library.connections import credential_cipher
 from core.lyrics import store
 from core.lyrics.language import detect_distribution
+from core.lyrics.language_codes import normalize_language
 from core.lyrics.sources import store_original
 from core.resync import store as resync
 from worker.library.attempts import finish_attempt, record_track, start_attempt
@@ -111,8 +112,9 @@ def _stored_result(stored: dict) -> dict[str, object]:
 
 
 def _language(language_distribution: dict, result: dict[str, object]) -> str | None:
-    language = language_distribution.get("primary_language") or result.get("language")
-    return None if language == "xxx" else language
+    return normalize_language(language_distribution.get("primary_language")) or normalize_language(
+        result.get("language")
+    )
 
 
 def _store_lyrics(
