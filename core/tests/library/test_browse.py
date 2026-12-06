@@ -87,3 +87,9 @@ def test_multiselect_values_remain_bound():
     clauses, values = predicates(genre=["Jazz", malicious], translation=["en", malicious])
     assert malicious not in " ".join(clauses)
     assert values == [["Jazz", malicious], ["en", malicious]]
+
+
+def test_other_spellings_of_a_language_filter_as_one():
+    clauses, values = predicates(language=["jpn", "jp", "ja", "eng"])
+    assert "bl.language=ANY(%s)" in clauses[0]
+    assert values == [["ja", "en"]]

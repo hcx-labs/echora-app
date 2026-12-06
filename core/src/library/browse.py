@@ -14,6 +14,7 @@ from psycopg import Connection
 
 from core.db.connection import fetch_all, fetch_one
 from core.errors import InvalidQueryError
+from core.lyrics.language_codes import normalize_language
 
 SORT_COLUMNS = {
     "name": "lower(t.title)",
@@ -63,7 +64,14 @@ def predicates(
         add("t.year <= %s", year_to)
     languages = _values(language)
     if languages:
-        known = [item for item in languages if item != "unknown"]
+        # Old links may name a language by another spelling (``jpn``, ``jp``).
+        known = list(
+            dict.fromkeys(
+                code
+                for item in languages
+                if item != "unknown" and (code := normalize_language(item))
+            )
+        )
         pieces = []
         if known:
             pieces.append(

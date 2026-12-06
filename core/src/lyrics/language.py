@@ -19,6 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from core.lyrics.config import LanguageConfig
+from core.lyrics.language_codes import normalize_language
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +266,7 @@ def detect_distribution(text: str | None) -> dict[str, object]:
                 pairs = [(probabilities[index], labels[index]) for index in range(len(labels))]
             if pairs:
                 probability, label = pairs[0]
-                language = str(label).removeprefix("__label__")[:2]
+                language = normalize_language(str(label))
                 confidence = float(probability)
         if script is not None:
             # Script evidence is deterministic and always wins for CJK.
