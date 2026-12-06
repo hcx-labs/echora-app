@@ -24,3 +24,7 @@ access required").
 
 The plugin's ranking profile, key issuing and key authentication are in
 `backend/src/settings/plugin_integration.py`.
+
+**Last.fm** is off unless `ECHORA_LASTFM_ENABLED` is set: its user API needs a Pro subscription
+now (error 33). While off, `GET ""` reports `lastfm.available: false`, `PUT /lastfm` answers 409
+"Listening history is unavailable for now", and stored accounts are kept.

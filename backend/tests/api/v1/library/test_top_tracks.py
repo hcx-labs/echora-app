@@ -48,6 +48,27 @@ def test_navidrome_counts_are_all_time(client, user, monkeypatch):
     assert body["tracks"] == [{"id": "t1", "title": "One", "source_id": "s1", "play_count": 4}]
 
 
+def test_a_stored_lastfm_account_is_not_used_while_disabled(client, user, monkeypatch):
+    class Connected(Preference):
+        lastfm_username = "listener"
+        lastfm_api_key_encrypted = b"sealed"
+
+    def unreachable(*args):
+        raise AssertionError("Last.fm must not be called while disabled")
+
+    user["navidrome_connection_id"] = "c1"
+    monkeypatch.setattr(endpoint, "session_scope", lambda: Session(Connected()))
+    monkeypatch.setattr(endpoint, "top_tracks", unreachable)
+    monkeypatch.setattr(endpoint.ranking, "navidrome_ranking", lambda user_id, conn: [("s1", 4)])
+    monkeypatch.setattr(
+        endpoint.ranking,
+        "library_track_rows",
+        lambda user_id: [{"id": "t1", "title": "One", "source_id": "s1"}],
+    )
+    body = client.get("/api/v1/library/top-tracks?period=7day").json()
+    assert body["source"] == "navidrome" and body["period"] == "overall"
+
+
 def test_navidrome_failure_is_502(client, user, monkeypatch):
     user["navidrome_connection_id"] = "c1"
     monkeypatch.setattr(endpoint, "session_scope", lambda: Session(None))

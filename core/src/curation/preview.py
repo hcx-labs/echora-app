@@ -14,7 +14,12 @@ from core.curation.journeys import (
     normalize_rows as normalize_journey_rows,
     select_multistop_journey,
 )
-from core.curation.listening import recent_listens, track_listen_counts
+from core.curation.listening import (
+    LISTENING_UNAVAILABLE,
+    lastfm_enabled,
+    recent_listens,
+    track_listen_counts,
+)
 from core.curation.ranking import (
     CURATION_SCORING_REVISION,
     EXAMPLE_COMPONENT_WEIGHTS,
@@ -526,7 +531,11 @@ def preview_curation(
     listen_counts: dict[str, int] | None = None
     recent_ids: set[str] | None = None
     period_counts: dict[str, int] = {}
-    if lastfm_username and encrypted_key:
+    if time_of_day_enabled and not lastfm_enabled():
+        raise ConflictError(LISTENING_UNAVAILABLE)
+    # Listening history only shapes the mix while Last.fm is enabled; otherwise curations rank
+    # on relevance alone.
+    if lastfm_enabled() and lastfm_username and encrypted_key:
         try:
             api_key = credential_cipher().decrypt(encrypted_key).decode()
             listens = recent_listens(

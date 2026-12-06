@@ -12,8 +12,9 @@ from backend.api.deps import SessionUser, current_user
 from backend.api.endpoint import Endpoint
 from backend.api.requests import PutRequest
 from backend.api.responses import ResponseModel
+from core.curation.listening import LISTENING_UNAVAILABLE, lastfm_enabled
 from core.db.session import session_scope
-from core.errors import InvalidQueryError
+from core.errors import ConflictError, InvalidQueryError
 from core.integrations.config import LastfmConfig
 from core.library.connections import credential_cipher
 from core.users import store as users
@@ -47,6 +48,8 @@ class UpdateLastFm(Endpoint):
     def handle(
         self, request: LastFmUpdate, user: SessionUser = Depends(current_user)
     ) -> dict[str, object]:
+        if not lastfm_enabled():
+            raise ConflictError(LISTENING_UNAVAILABLE)
         api_key = request.api_key.get_secret_value().strip()
         username = request.username.strip()
         try:

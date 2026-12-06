@@ -116,3 +116,12 @@ def test_deletes_answer_204(client, admin, monkeypatch):
     monkeypatch.setattr(disallow, "session_scope", scope)
     assert client.delete("/api/v1/settings/lastfm").status_code == 204
     assert client.delete("/api/v1/settings/oidc/allowed-emails/a@example.test").status_code == 204
+
+
+def test_connecting_lastfm_is_refused_while_it_is_disabled(client):
+    response = client.put(
+        "/api/v1/settings/lastfm", json={"username": "listener", "api_key": "secret-key"}
+    )
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Listening history is unavailable for now"}
+    assert "secret-key" not in response.text

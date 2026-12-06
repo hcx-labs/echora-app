@@ -40,6 +40,14 @@ def _normalize(value: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", folded).strip()
 
 
+LISTENING_UNAVAILABLE = "Listening history is unavailable for now"
+
+
+def lastfm_enabled() -> bool:
+    """Whether Echora reads from Last.fm at all (``ECHORA_LASTFM_ENABLED``)."""
+    return LastfmConfig.load().enabled
+
+
 def recent_listens(username: str, api_key: str, since: datetime) -> list[Listen]:
     since_unix = int(since.timestamp())
     cache_key = (
